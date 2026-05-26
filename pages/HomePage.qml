@@ -1,0 +1,96 @@
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
+
+Rectangle {
+    color: "#111827" // 整体背景
+
+    // 整个大屏幕分为左右两半
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: 20
+        spacing: 20
+
+        // ================= 左半边面板 =================
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: parent.width * 0.55 // 占据 55% 的宽度
+            color: "#1a2232" // 区分一下底色
+            radius: 10
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 20
+
+                // 1. 顶部植物图片 (占位)
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 300 // 给图片留出固定高度
+                    color: "#22303f"
+                    radius: 8
+                    Label { text: "这里放植物图片"; color: "#555"; anchors.centerIn: parent }
+                }
+
+                // 2. 中间的九宫格
+                GridLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    columns: 3
+                    rowSpacing: 30
+                    columnSpacing: 50
+
+                    Repeater {
+                        model: [
+                            { name: "温度", value: "0.0", unit: "℃", icon: "🌡️" },
+                            { name: "湿度", value: "0.0", unit: "%",  icon: "💧" },
+                            { name: "光照", value: "0.0", unit: "lx", icon: "☀️" },
+                            { name: "土壤湿度", value: "0.0", unit: "%", icon: "🌱" },
+                            { name: "有害气体", value: "0.0", unit: "%", icon: "☢️" },
+                            { name: "雨滴", value: "0.0", unit: "%",  icon: "🌧️" }
+                        ]
+                        delegate: Column {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 8
+                            Text { text: modelData.icon; font.pixelSize: 32; anchors.horizontalCenter: parent.horizontalCenter }
+                            Label { text: modelData.name + ": " + modelData.value + " " + modelData.unit; color: "#cdd9eb"; font.pixelSize: 16; anchors.horizontalCenter: parent.horizontalCenter }
+                        }
+                    }
+                }
+
+                Item { Layout.fillHeight: true } // 弹簧：把下面的控制条往下挤
+
+                // 3. 底部的光强控制条
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 15
+                    Label { text: "光强控制"; color: "#a9bbcf"; font.pixelSize: 16 }
+                    Slider {
+                        id: lightSlider
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        value: 50
+                        // 等 C++ 写好了，这里就触发写 Modbus 寄存器的命令
+                        onValueChanged: console.log("当前光强设置到: " + value)
+                    }
+                }
+            }
+        }
+
+        // ================= 右半边面板 (留给折线图) =================
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.fillWidth: true // 占据剩下 45% 的宽度
+            color: "#1a2232"
+            radius: 10
+
+            Label {
+                text: "📈 这里是预留给折线图的位置\n（等 C++ 数据通了再画）"
+                color: "#555"
+                font.pixelSize: 18
+                horizontalAlignment: Text.AlignHCenter
+                anchors.centerIn: parent
+            }
+        }
+    }
+}

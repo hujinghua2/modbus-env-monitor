@@ -1,0 +1,18 @@
+# 编译产物
+build/
+*.o
+*.obj
+
+# Qt 自动生成的文件
+moc_*
+qrc_*
+ui_*
+
+# IDE 配置文件
+*.user
+CMakeLists.txt.user
+.qtc_clangd/
+
+# Windows 系统文件
+Thumbs.db
+desktop.ini
