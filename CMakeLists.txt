@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(Qt_Modbus_Project VERSION 0.1 LANGUAGES CXX)
+project(Qt_Modbus_Project VERSION 0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Quick)
+
+add_subdirectory(src/3rdparty/libmodbus)
 
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -33,6 +35,7 @@ set_target_properties(appQt_Modbus_Project PROPERTIES
 
 target_link_libraries(appQt_Modbus_Project
     PRIVATE Qt6::Quick
+    PRIVATE modbus
 )
 
 include(GNUInstallDirs)
