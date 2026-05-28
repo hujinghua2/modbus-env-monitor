@@ -1,0 +1,2 @@
+按下键盘上的 Win + R 键，输入 %localappdata% 并回车。
+打开一个在 C 盘的隐藏文件夹。在里面找到 MyCompany -> ModbusMonitor， system_run.log 就在里面！
