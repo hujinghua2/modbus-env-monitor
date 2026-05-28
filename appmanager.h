@@ -9,22 +9,48 @@ class AppManager : public QObject
 public:
     explicit AppManager(QObject *parent = nullptr);
 
-    Q_PROPERTY(double temperature READ temperature WRITE Settemperature NOTIFY temperatureChanged FINAL);
+    Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged FINAL)
+    Q_PROPERTY(double umidity READ umidity WRITE setUmidity NOTIFY umidityChanged FINAL)
+    Q_PROPERTY(double illumination READ illumination WRITE setIllumination NOTIFY illuminationChanged FINAL)
+    Q_PROPERTY(double soilhumidity READ soilhumidity WRITE setSoilhumidity NOTIFY soilhumidityChanged FINAL)
+    Q_PROPERTY(double gas READ gas WRITE setGas NOTIFY gasChanged FINAL)
+    Q_PROPERTY(double raindrop READ raindrop WRITE setRaindrop NOTIFY raindropChanged FINAL)
+    Q_PROPERTY(int progressbar READ progressbar WRITE setProgressbar NOTIFY progressbarChanged FINAL)
 
 public:
-
     double temperature() const { return m_temperature; }
+    double umidity() const { return m_umidity; }
+    double illumination() const { return m_illumination; }
+    double soilhumidity() const { return m_soilhumidity; }
+    double gas() const { return m_gas; }
+    double raindrop() const { return m_raindrop; }
+    int progressbar() const { return m_progressbar; }
 
-    void Settemperature(double value);
+    void setTemperature(double value);
+    void setUmidity(double value);
+    void setIllumination(double value);
+    void setSoilhumidity(double value);
+    void setGas(double value);
+    void setRaindrop(double value);
+    void setProgressbar(int value);
 
 private:
-    double m_temperature{0.0};
+    double m_temperature{0.0};  // 温度
+    double m_umidity{0.0};      // 湿度
+    double m_illumination{0.0}; // 光照
+    double m_soilhumidity{0.0}; // 土壤湿度
+    double m_gas{0.0};          // 有害气体
+    double m_raindrop{0.0};     // 雨滴
+    int m_progressbar{0};       // 进度条
 
 signals:
     void temperatureChanged(double value);
-
-public slots:
-
+    void umidityChanged(double value);
+    void illuminationChanged(double value);
+    void soilhumidityChanged(double value);
+    void gasChanged(double value);
+    void raindropChanged(double value);
+    void progressbarChanged(int value);
 };
 
 #endif // APPMANAGER_H

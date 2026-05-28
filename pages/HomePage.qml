@@ -5,6 +5,16 @@ import QtQuick.Layouts 1.15
 Rectangle {
     color: "#111827" // 整体背景
 
+    function getSensorValue(sensorName){
+        if(sensorName === "温度") return backend.temperature.toFixed(1);
+        if(sensorName === "湿度") return backend.umidity.toFixed(1);
+        if(sensorName === "光照") return backend.illumination.toFixed(1);
+        if(sensorName === "土壤湿度") return backend.soilhumidity.toFixed(1);
+        if(sensorName === "有害气体") return backend.gas.toFixed(1);
+        if(sensorName === "雨滴") return backend.raindrop.toFixed(1);
+        return 0.0;
+    }
+
     // 整个大屏幕分为左右两半
     RowLayout {
         anchors.fill: parent
@@ -41,18 +51,29 @@ Rectangle {
 
                     Repeater {
                         model: [
-                            { name: "温度", value: "0.0", unit: "℃", icon: "🌡️" },
-                            { name: "湿度", value: "0.0", unit: "%",  icon: "💧" },
-                            { name: "光照", value: "0.0", unit: "lx", icon: "☀️" },
-                            { name: "土壤湿度", value: "0.0", unit: "%", icon: "🌱" },
-                            { name: "有害气体", value: "0.0", unit: "%", icon: "☢️" },
-                            { name: "雨滴", value: "0.0", unit: "%",  icon: "🌧️" }
+                            { name: "温度", unit: "℃", icon: "🌡️" },
+                            { name: "湿度", unit: "%",  icon: "💧" },
+                            { name: "光照", unit: "lx", icon: "☀️" },
+                            { name: "土壤湿度", unit: "%", icon: "🌱" },
+                            { name: "有害气体", unit: "%", icon: "☢️" },
+                            { name: "雨滴", unit: "%",  icon: "🌧️" }
                         ]
                         delegate: Column {
                             Layout.alignment: Qt.AlignHCenter
                             spacing: 8
-                            Text { text: modelData.icon; font.pixelSize: 32; anchors.horizontalCenter: parent.horizontalCenter }
-                            Label { text: modelData.name + ": " + modelData.value + " " + modelData.unit; color: "#cdd9eb"; font.pixelSize: 16; anchors.horizontalCenter: parent.horizontalCenter }
+                            Text {
+                                text: modelData.icon;
+                                font.pixelSize: 32;
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
+
+                            Label {
+                                text: modelData.name + ":" + getSensorValue(modelData.name) + " " + modelData.unit
+                                color: "#cdd9eb"
+                                font.pixelSize: 16
+                                anchors.horizontalCenter: parent.horizontalCenter
+                            }
+
                         }
                     }
                 }
@@ -69,9 +90,11 @@ Rectangle {
                         Layout.fillWidth: true
                         from: 0
                         to: 100
-                        value: 50
-                        // 等 C++ 写好了，这里就触发写 Modbus 寄存器的命令
-                        onValueChanged: console.log("当前光强设置到: " + value)
+                        value: backend.progressbar
+
+                        onMoved: {
+                            backend.progressbar = Math.round(value)
+                        }
                     }
                 }
             }
