@@ -305,10 +305,12 @@ static int _connect(int sockfd,
 
         /* Wait to be available in writing */
         FD_ZERO(&wset);
+#ifndef OS_WIN32
         if (sockfd >= FD_SETSIZE) {
             errno = EINVAL;
             return -1;
         }
+#endif
         FD_SET(sockfd, &wset);
         rc = select(sockfd + 1, NULL, &wset, NULL, &tv);
         if (rc < 0) {
@@ -362,6 +364,7 @@ static int _modbus_tcp_connect(modbus_t *ctx)
         return -1;
     }
 
+#ifndef OS_WIN32
     if (ctx->s >= FD_SETSIZE) {
         if (ctx->debug) {
             fprintf(
@@ -375,6 +378,7 @@ static int _modbus_tcp_connect(modbus_t *ctx)
         errno = EINVAL;
         return -1;
     }
+#endif
 
     rc = _modbus_tcp_set_ipv4_options(ctx->s);
     if (rc == -1) {
@@ -539,10 +543,12 @@ static int _modbus_tcp_flush(modbus_t *ctx)
         tv.tv_sec = 0;
         tv.tv_usec = 0;
         FD_ZERO(&rset);
+#ifndef OS_WIN32
         if (ctx->s < 0 || ctx->s >= FD_SETSIZE) {
             errno = EINVAL;
             return -1;
         }
+#endif
         FD_SET(ctx->s, &rset);
         rc = select(ctx->s + 1, &rset, NULL, NULL, &tv);
         if (rc == -1) {
@@ -880,10 +886,12 @@ _modbus_tcp_select(modbus_t *ctx, fd_set *rset, struct timeval *tv, int length_t
             }
             /* Necessary after an error */
             FD_ZERO(rset);
+#ifndef OS_WIN32
             if (ctx->s < 0 || ctx->s >= FD_SETSIZE) {
                 errno = EINVAL;
                 return -1;
             }
+#endif
             FD_SET(ctx->s, rset);
         } else {
             return -1;

@@ -5,6 +5,31 @@
 
 AppManager::AppManager(QObject *parent): QObject{parent}
 {
+    m_modbus = new ModbusTcpClient(this);
+
+    init();
+
+}
+
+void AppManager::init()
+{
+    connect(m_modbus, &ModbusTcpClient::connected, this, [](){
+        qInfo() << "底层通讯已成功连上 Modbus 设备！";
+    });
+
+    // 监听断开连接的报告
+    connect(m_modbus, &ModbusTcpClient::disconnected, this, [](){
+        qWarning() << "注意，底层 Modbus 设备已断开！";
+    });
+
+    // 监听底层抛出的任何报错（比如网络不通、句柄创建失败）
+    connect(m_modbus, &ModbusTcpClient::errorOccurred, this, [](const QString &err){
+        qCritical() << "通讯兵遭遇错误 ->" << err;
+    });
+
+    // 先写死连接本地电脑的 502 端口，用来做纯软件模拟测试
+    qInfo() << "连接本地 127.0.0.1:5020 ...";
+    m_modbus->connectDevice("127.0.0.1", 5020);
 }
 
 void AppManager::setTemperature(double value)

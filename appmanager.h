@@ -2,12 +2,16 @@
 #define APPMANAGER_H
 
 #include <QObject>
+#include "modbustcpclient.h"
 
 class AppManager : public QObject
 {
     Q_OBJECT
+
 public:
     explicit AppManager(QObject *parent = nullptr);
+    void init();
+public:
 
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged FINAL)
     Q_PROPERTY(double umidity READ umidity WRITE setUmidity NOTIFY umidityChanged FINAL)
@@ -42,6 +46,9 @@ private:
     double m_gas{0.0};          // 有害气体
     double m_raindrop{0.0};     // 雨滴
     int m_progressbar{0};       // 进度条
+
+private:
+    ModbusTcpClient *m_modbus {nullptr};
 
 signals:
     void temperatureChanged(double value);

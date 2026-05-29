@@ -1,0 +1,69 @@
+#include "modbustcpclient.h"
+#include <QDebug>
+
+ModbusTcpClient::ModbusTcpClient(QObject *parent): QObject{parent}{
+
+}
+
+bool ModbusTcpClient::connectDevice(const QString &ip, int port)
+{
+    if (m_isConnected) {
+        qWarning() << "设备已经处于连接状态！";
+        return true;
+    }
+
+    mb = modbus_new_tcp(ip.toUtf8().constData(), port);
+    if(mb == nullptr){
+        QString err = "无法创建 libmodbus 句柄，内存不足！";
+        qCritical() << err;
+        emit errorOccurred(err);
+        return false;
+    }
+
+    // 必须设置超时，否则默认值为 0 导致 select 立即返回，连接失败
+    modbus_set_response_timeout(mb, 0, 500000);
+
+    qInfo() << QString("正在尝试连接 Modbus 设备 [%1:%2]...").arg(ip).arg(port);
+
+    if (modbus_connect(mb) == -1) {
+        // modbus_strerror(errno) 会自动把系统底层的错误码翻译成人话（比如 "Connection refused"）
+        QString err = QString("Modbus 连接失败: %1").arg(modbus_strerror(errno));
+        qCritical() << err;
+
+        modbus_free(mb); // 释放内存，防止内存泄漏
+        mb = nullptr;
+        emit errorOccurred(err); // 失败
+        return false;
+    }
+
+    m_isConnected = true; // 做好标记，防止下次重复连接
+    qInfo() << "Modbus 设备连接成功！";
+
+    emit connected(); // 发射信号！AppManager 听到这个信号就会在控制台打印
+
+    return true;
+}
+
+void ModbusTcpClient::disconnectDevice()
+{
+    // 1. 检查是否存在有效的底层通讯句柄
+    if (mb != nullptr) {
+        // 挂断物理层的 TCP 连接
+        modbus_close(mb);
+
+        // 释放 modbus_new_tcp 申请的内存空间
+        modbus_free(mb);
+
+        // 将指针置空，防止后续代码误用“野指针”导致程序崩溃
+        mb = nullptr;
+    }
+
+    // 2. 更新状态并向上层汇报
+    if (m_isConnected) {
+        m_isConnected = false;
+        qInfo() << "Modbus 设备已主动断开连接。";
+
+        // 发射信号，通知 AppManager 和 QML 界面“设备已断开”
+        emit disconnected();
+    }
+}

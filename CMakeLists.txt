@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Quick)
 find_package(Qt6 REQUIRED COMPONENTS Core)
+find_package(Qt6 REQUIRED COMPONENTS Core)
 
 add_subdirectory(src/3rdparty/libmodbus)
 
@@ -23,6 +24,7 @@ qt_add_qml_module(appQt_Modbus_Project
         QML_FILES pages/ConfigPage.qml pages/HomePage.qml pages/VideoPage.qml
         SOURCES appmanager.h appmanager.cpp
         SOURCES logger.h logger.cpp
+        SOURCES modbustcpclient.h modbustcpclient.cpp
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
@@ -40,6 +42,7 @@ target_link_libraries(appQt_Modbus_Project
     PRIVATE Qt6::Quick
     PRIVATE modbus
 )
+target_link_libraries(appQt_Modbus_Project PRIVATE Qt6::Core)
 target_link_libraries(appQt_Modbus_Project PRIVATE Qt6::Core)
 
 include(GNUInstallDirs)
