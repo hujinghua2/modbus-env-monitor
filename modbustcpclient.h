@@ -20,7 +20,7 @@ signals:
     void connected();       //连接成功
     void disconnected();    //断开连接
     void errorOccurred(const QString &errorMsg);    //报错
-    void dataReceived(const QVector<uint16_t> &data);   //数据
+    void dataReceived(int startAddress,QVector<uint16_t> &data);   //数据
 };
 
 #endif // MODBUSTCPCLIENT_H

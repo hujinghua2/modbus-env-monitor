@@ -64,7 +64,7 @@ void ConfigLoader::generateDefaultConfigFile(const QString &path)
 {
     QFile file(path);
     if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        // C++11 的 Raw String Literal 写法，极其适合写大段的 JSON 模板
+        // 使用 C++11 Raw String Literal，确保 JSON 格式整齐可读
         QString defaultJson = R"({
   "endpoint": {
     "host": "127.0.0.1",
@@ -73,22 +73,20 @@ void ConfigLoader::generateDefaultConfigFile(const QString &path)
     "timeoutMs": 3000
   },
   "items": [
-    {
-      "name": "模板_主控温度",
-      "registerType": "Holding",
-      "address": 0,
-      "length": 1,
-      "intervalMs": 500,
-      "scale": 0.1
-    }
+    { "name": "温度", "registerType": "UInt16", "address": 0, "length": 1, "intervalMs": 500, "scale": 0.1 },
+    { "name": "湿度", "registerType": "UInt16", "address": 1, "length": 1, "intervalMs": 500, "scale": 0.1 },
+    { "name": "光照", "registerType": "UInt16", "address": 2, "length": 1, "intervalMs": 500, "scale": 0.1 },
+    { "name": "土壤湿度", "registerType": "UInt16", "address": 3, "length": 1, "intervalMs": 500, "scale": 0.1 },
+    { "name": "有害气体", "registerType": "UInt16", "address": 4, "length": 1, "intervalMs": 500, "scale": 0.1 },
+    { "name": "雨滴", "registerType": "UInt16", "address": 5, "length": 1, "intervalMs": 500, "scale": 0.1 }
   ],
   "rules": [],
   "dataFilePath": "./history_data.db"
 })";
-        // 把这段标准的字符串直接写入文件
+
         file.write(defaultJson.toUtf8());
         file.close();
-        qInfo() << "【配置中心】默认配置模板生成完毕！";
+        qInfo() << "【配置中心】6 传感器标准配置模板生成完毕！";
     }
 }
 

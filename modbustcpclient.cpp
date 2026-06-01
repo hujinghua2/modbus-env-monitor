@@ -88,6 +88,6 @@ void ModbusTcpClient::readRegisters(int startAddress, int count)
         QString err = QString("数据读取失败: %1").arg(modbus_strerror(errno));
         emit errorOccurred(err);
     }else{
-        emit dataReceived(dest);
+        emit dataReceived(startAddress,dest);
     }
 }

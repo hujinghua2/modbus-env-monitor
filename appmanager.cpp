@@ -5,6 +5,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include "appmanager.h"
+#include "modbusparser.h"
 
 
 AppManager::AppManager(QObject *parent): QObject{parent}
@@ -38,17 +39,66 @@ void AppManager::init()
 
     //读取数据
     connect(pollingTimer,&QTimer::timeout,this,[this](){
-         qInfo() << "开始读取数据";
+        qInfo() << "开始读取数据";
         m_modbus->readRegisters(0,6);
     });
 
     //接收数据
-    connect(m_modbus,&ModbusTcpClient::dataReceived,this,[this](const QVector<uint16_t> &data){
-        //先测试数据是否真的收到了,在写一个数据解析函数
-        for(int i = 0; i < data.size(); i++){
-            qDebug()<<"接收到第:"<<i<<"个数据"<<data[i];
-        }
+    connect(m_modbus,&ModbusTcpClient::dataReceived,this,[this](int startAddress,const QVector<uint16_t> &data){
+        if(data.isEmpty()) return;
+        // 1. 遍历清单中的每一个传感器
+        for(const auto& item : m_config.items){
 
+            // 2. 核心计算：算出这个传感器在当前数据包里的“相对位置”
+            // 假设 startAddress 是 0，item.address 是 2，那它就在 data[2]
+            // 假设 startAddress 是 100，item.address 是 102，那它就在 data[102-100] 即 data[2]
+            int localIndex = item.address - startAddress;
+
+            // 3. 安全性检查：确认这个传感器的数据确实在这次收到的包里
+            // 注意：如果是 Float32，你需要占 2 个位置，所以检查 localIndex + 1
+            int requiredLen = (item.registerType == "Float32") ? 2 : 1;
+
+            if (localIndex < 0 || (localIndex + requiredLen) > data.size()) {
+                // 这个传感器的数据不在本次读取的范围内，直接跳过
+                continue;
+            }
+
+            // 4. 解析逻辑 (使用 localIndex 而不是 item.address！)
+            double realValue = 0.0;
+
+            if (item.registerType == "UInt16" || item.registerType == "Holding") {
+                realValue = ModbusParser::parseUInt16(data.at(localIndex), item.scale);
+            }
+            else if (item.registerType == "Int16") {
+                realValue = ModbusParser::parseInt16(data.at(localIndex), item.scale);
+            }
+            else if (item.registerType == "Float32") {
+                realValue = ModbusParser::parseFloat32(data.at(localIndex), data.at(localIndex + 1));
+            }
+
+            // 根据Config的名称把对应的数据发给QML
+            if (item.name.contains("温度")) {
+                setTemperature(realValue);
+            }
+            else if (item.name.contains("土壤湿度")) {
+                setSoilhumidity(realValue); // 必须先判断“土壤湿度”，否则会被下面的“湿度”拦截
+            }
+            else if (item.name.contains("湿度")) {
+                setHumidity(realValue);
+            }
+            else if (item.name.contains("光照")) {
+                setIllumination(realValue);
+            }
+            else if (item.name.contains("有害气体")) {
+                setGas(realValue);
+            }
+            else if (item.name.contains("雨滴")) {
+                setRaindrop(realValue);
+            }
+            else {
+                qWarning() << "未找到对应的传感器名称处理逻辑:" << item.name;
+            }
+        }
     });
 }
 
@@ -108,7 +158,7 @@ void AppManager::setTemperature(double value)
     emit temperatureChanged(m_temperature);
 }
 
-void AppManager::setUmidity(double value)
+void AppManager::setHumidity(double value)
 {
     if(qFuzzyCompare(m_humidity, value)){ return; }
     m_humidity = value;

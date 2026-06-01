@@ -33,7 +33,7 @@ public:
     int progressbar() const { return m_progressbar; }
 
     void setTemperature(double value);
-    void setUmidity(double value);
+    void setHumidity(double value);
     void setIllumination(double value);
     void setSoilhumidity(double value);
     void setGas(double value);
