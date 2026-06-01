@@ -25,6 +25,8 @@ qt_add_qml_module(appQt_Modbus_Project
         SOURCES appmanager.h appmanager.cpp
         SOURCES logger.h logger.cpp
         SOURCES modbustcpclient.h modbustcpclient.cpp
+        SOURCES config.h
+        SOURCES configloader.cpp
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

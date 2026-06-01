@@ -4,6 +4,12 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  */
 
+// 取消 Windows 默认的 64 限制，必须放在文件最顶端！
+#ifdef _WIN32
+#undef FD_SETSIZE
+#define FD_SETSIZE 65536
+#endif
+
 #ifndef MODBUS_PRIVATE_H
 #define MODBUS_PRIVATE_H
 

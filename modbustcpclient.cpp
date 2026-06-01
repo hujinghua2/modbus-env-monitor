@@ -1,5 +1,6 @@
 #include "modbustcpclient.h"
 #include <QDebug>
+#include <QVector>
 
 ModbusTcpClient::ModbusTcpClient(QObject *parent): QObject{parent}{
 
@@ -19,6 +20,9 @@ bool ModbusTcpClient::connectDevice(const QString &ip, int port)
         emit errorOccurred(err);
         return false;
     }
+
+    modbus_set_debug(mb, TRUE);
+    modbus_set_slave(mb, 1);
 
     // 必须设置超时，否则默认值为 0 导致 select 立即返回，连接失败
     modbus_set_response_timeout(mb, 0, 500000);
@@ -65,5 +69,25 @@ void ModbusTcpClient::disconnectDevice()
 
         // 发射信号，通知 AppManager 和 QML 界面“设备已断开”
         emit disconnected();
+    }
+}
+
+void ModbusTcpClient::readRegisters(int startAddress, int count)
+{
+    if(!mb) return;
+    if(count <= 0 || count >= 125){
+        emit errorOccurred("读取数据数量不合法!");
+        return;
+    }
+
+    QVector<uint16_t> dest(count);
+
+    int ret = modbus_read_registers(mb,startAddress,count,dest.data());   //读取保持寄存器
+    qDebug()<<startAddress<<count;
+    if(ret == -1){
+        QString err = QString("数据读取失败: %1").arg(modbus_strerror(errno));
+        emit errorOccurred(err);
+    }else{
+        emit dataReceived(dest);
     }
 }

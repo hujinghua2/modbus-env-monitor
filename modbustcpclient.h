@@ -11,6 +11,8 @@ public:
 
     Q_INVOKABLE bool connectDevice(const QString &ip, int port);
     Q_INVOKABLE void disconnectDevice();
+
+    void readRegisters(int startAddress, int count);    //读取数据
 private:
     modbus_t* mb{nullptr};  //modbus
     bool m_isConnected{false};

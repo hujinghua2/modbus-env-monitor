@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include "modbustcpclient.h"
+#include "config.h"
 
 class AppManager : public QObject
 {
@@ -11,6 +12,7 @@ class AppManager : public QObject
 public:
     explicit AppManager(QObject *parent = nullptr);
     void init();
+    void initConfig(const QString& overrideIp,int overridePort);
 public:
 
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged FINAL)
@@ -23,7 +25,7 @@ public:
 
 public:
     double temperature() const { return m_temperature; }
-    double umidity() const { return m_umidity; }
+    double umidity() const { return m_humidity; }
     double illumination() const { return m_illumination; }
     double soilhumidity() const { return m_soilhumidity; }
     double gas() const { return m_gas; }
@@ -40,7 +42,7 @@ public:
 
 private:
     double m_temperature{0.0};  // 温度
-    double m_umidity{0.0};      // 湿度
+    double m_humidity{0.0};      // 湿度
     double m_illumination{0.0}; // 光照
     double m_soilhumidity{0.0}; // 土壤湿度
     double m_gas{0.0};          // 有害气体
@@ -48,7 +50,9 @@ private:
     int m_progressbar{0};       // 进度条
 
 private:
-    ModbusTcpClient *m_modbus {nullptr};
+    ModbusTcpClient *m_modbus {nullptr};    //modbus上下文
+    QTimer *pollingTimer{nullptr};          //定时器
+    aquasys::Config m_config;               //配置数据
 
 signals:
     void temperatureChanged(double value);
