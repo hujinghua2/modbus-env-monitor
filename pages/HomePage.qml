@@ -7,7 +7,7 @@ Rectangle {
 
     function getSensorValue(sensorName){
         if(sensorName === "温度") return backend.temperature.toFixed(1);
-        if(sensorName === "湿度") return backend.umidity.toFixed(1);
+        if(sensorName === "湿度") return backend.humidity.toFixed(1);
         if(sensorName === "光照") return backend.illumination.toFixed(1);
         if(sensorName === "土壤湿度") return backend.soilhumidity.toFixed(1);
         if(sensorName === "有害气体") return backend.gas.toFixed(1);
@@ -85,15 +85,36 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 15
                     Label { text: "光强控制"; color: "#a9bbcf"; font.pixelSize: 16 }
+
                     Slider {
                         id: lightSlider
                         Layout.fillWidth: true
                         from: 0
                         to: 100
-                        value: backend.progressbar
 
-                        onMoved: {
-                            backend.progressbar = Math.round(value)
+                        // 1. 定义一个标志位，记录是否已经完成过初始同步
+                        property bool hasInitialized: false
+
+                        // 2. 监听后台真实光照数据的变化
+                        Connections {
+                            target: backend
+                            function onIlluminationChanged() {
+                                // 只有在还没初始化过的时候，才把底层的数据赋给滑块
+                                if (!lightSlider.hasInitialized) {
+                                    lightSlider.value = backend.illumination
+                                    lightSlider.hasInitialized = true // 标记为已初始化，以后再也不管了！
+                                    //console.log("✅ 滑块初次加载，已对齐当前光照强度: ", backend.illumination)
+                                }
+                            }
+                        }
+
+                        // 3. 🚨 绝对防抖下发机制（坚决抵制 onMoved！）
+                        onPressedChanged: {
+                            if (!pressed) {
+                                // 用户松开鼠标的那一瞬间，才会发送唯一的一条指令！
+                                backend.progressbar = Math.round(value)
+                                //console.log("📝 触发光强控制下发:", Math.round(value))
+                            }
                         }
                     }
                 }

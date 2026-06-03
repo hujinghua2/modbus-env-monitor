@@ -12,7 +12,7 @@ AppManager::AppManager(QObject *parent): QObject{parent}
 {
     m_modbus = new ModbusTcpClient(this);
     pollingTimer = new QTimer(this);
-    pollingTimer->setInterval(500); //待修改为时间轮询调度器
+    pollingTimer->setInterval(50); //待修改为时间轮询调度器
 
     init();
 }
@@ -32,20 +32,74 @@ void AppManager::init()
     });
 
     // 监听底层抛出的任何报错（比如网络不通、句柄创建失败）
-    connect(m_modbus, &ModbusTcpClient::errorOccurred, this, [](const QString &err){
+    connect(m_modbus, &ModbusTcpClient::errorOccurred, this, [this](const QString &err){
         qCritical() << "通讯兵遭遇错误 ->" << err;
+
         //后续出错,做特殊处理
+        //清空集合中的传感器起始地址,方便网络重新连接后继续使用,如果不清空,网络重连之后可能会出问题
+        m_busyAddresses.clear();
+
     });
 
-    //读取数据
+    // 读取数据时的任何报错
+    connect(m_modbus, &ModbusTcpClient::readError, this, [this](int startAddress, const QString &errorMsg){
+        qWarning() << "注意,数据读取失败数据起始地址是:" <<startAddress;
+        //先在集合中把这个起始地址删除,好重新读取
+        m_busyAddresses.remove(startAddress);
+
+        //设定下一次的读取时间
+        for(auto& item : m_config.items){
+            if(item.address == startAddress){
+                m_nextReadTimes[startAddress] = QDateTime::currentMSecsSinceEpoch() + item.intervalMs;
+                break;
+            }
+        }
+
+    });
+
+    //数据写入成功
+    connect(m_modbus, &ModbusTcpClient::writeSucceed, this, [this](int startAddress, int value){
+
+        qInfo()<<"数据写入成功["<<startAddress<<"]"<<value;
+        m_busyAddresses.remove(startAddress);
+
+    });
+
+    //读取modbus数据 为时间轮询调度器,允许每一个传感器有自己的心跳读取时间
     connect(pollingTimer,&QTimer::timeout,this,[this](){
-        qInfo() << "开始读取数据";
-        m_modbus->readRegisters(0,6);
+
+        if(!m_writeQueue.isEmpty()){
+            if(!m_busyAddresses.isEmpty()) return;
+
+            aquasys::WriteTask task = m_writeQueue.dequeue();
+            m_busyAddresses.insert(task.address);
+
+            m_modbus->writeRegisters(task.address,task.value);
+
+            return;
+        }
+
+        qint64 now = QDateTime::currentMSecsSinceEpoch();   //当前时间
+
+        for(auto& item : m_config.items){   //如果在集合中,也就是一直未响应的传感器,就跳过,避免重复读取
+            if(m_busyAddresses.contains(item.address)){
+                continue;
+            }
+
+            qint64 nextReadTime = m_nextReadTimes.value(item.address,0); //在集合中寻找有没有这个起始地址,如果没有就是0,相当于立马读取一次
+            if(now >= nextReadTime  && item.access == "RO"){    //如果读取时间>=当前时间就说明到点了,执行程序
+                m_busyAddresses.insert(item.address);   //加入集合,避免读取失败或者重复读取,类似于锁
+                m_modbus->readRegisters(item.address,item.length);  //读取
+            }
+        }
     });
 
-    //接收数据
+    //接收modbus数据然后进行处理
     connect(m_modbus,&ModbusTcpClient::dataReceived,this,[this](int startAddress,const QVector<uint16_t> &data){
         if(data.isEmpty()) return;
+
+        m_busyAddresses.remove(startAddress);   //读到数据了,第一件事就是先删除集合,也就是解锁
+
         // 1. 遍历清单中的每一个传感器
         for(const auto& item : m_config.items){
 
@@ -63,6 +117,10 @@ void AppManager::init()
                 continue;
             }
 
+            //到这里肯定就是当前的传感器了,为了以后一次性读取多给数据做准备
+            qint64 now = QDateTime::currentMSecsSinceEpoch();   //当前时间
+            m_nextReadTimes[item.address] = now + item.intervalMs;  //设定下一次的读取时间,没有没有这个key会自动创建
+
             // 4. 解析逻辑 (使用 localIndex 而不是 item.address！)
             double realValue = 0.0;
 
@@ -75,6 +133,8 @@ void AppManager::init()
             else if (item.registerType == "Float32") {
                 realValue = ModbusParser::parseFloat32(data.at(localIndex), data.at(localIndex + 1));
             }
+
+            qDebug()<<"接收到数据:["<<startAddress<<"]"<<realValue;
 
             // 根据Config的名称把对应的数据发给QML
             if (item.name.contains("温度")) {
@@ -162,7 +222,7 @@ void AppManager::setHumidity(double value)
 {
     if(qFuzzyCompare(m_humidity, value)){ return; }
     m_humidity = value;
-    emit umidityChanged(m_humidity);
+    emit humidityChanged(m_humidity);
 }
 
 void AppManager::setIllumination(double value)
@@ -198,4 +258,18 @@ void AppManager::setProgressbar(int value)
     if(m_progressbar == value){ return; }
     m_progressbar = value;
     emit progressbarChanged(m_progressbar);
+
+    writeValueByName("光照控制",value);
+}
+
+void AppManager::writeValueByName(const QString &name, double uiValue)
+{
+    qDebug()<<"准备写入数据是:"<<uiValue;
+
+    for(auto item : m_config.items){
+        if(item.name == name){
+            m_writeQueue.enqueue({item.address,static_cast<uint16_t>(uiValue)});
+            return;
+        }
+    }
 }

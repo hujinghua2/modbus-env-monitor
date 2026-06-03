@@ -73,12 +73,13 @@ void ConfigLoader::generateDefaultConfigFile(const QString &path)
     "timeoutMs": 3000
   },
   "items": [
-    { "name": "温度", "registerType": "UInt16", "address": 0, "length": 1, "intervalMs": 500, "scale": 0.1 },
-    { "name": "湿度", "registerType": "UInt16", "address": 1, "length": 1, "intervalMs": 500, "scale": 0.1 },
-    { "name": "光照", "registerType": "UInt16", "address": 2, "length": 1, "intervalMs": 500, "scale": 0.1 },
-    { "name": "土壤湿度", "registerType": "UInt16", "address": 3, "length": 1, "intervalMs": 500, "scale": 0.1 },
-    { "name": "有害气体", "registerType": "UInt16", "address": 4, "length": 1, "intervalMs": 500, "scale": 0.1 },
-    { "name": "雨滴", "registerType": "UInt16", "address": 5, "length": 1, "intervalMs": 500, "scale": 0.1 }
+    { "name": "温度", "registerType": "UInt16", "address": 0, "length": 1, "intervalMs": 500, "scale": 0.1, "access": "RO" },
+    { "name": "湿度", "registerType": "UInt16", "address": 1, "length": 1, "intervalMs": 500, "scale": 0.1, "access": "RO" },
+    { "name": "光照", "registerType": "UInt16", "address": 2, "length": 1, "intervalMs": 500, "scale": 0.1, "access": "RO" },
+    { "name": "土壤湿度", "registerType": "UInt16", "address": 3, "length": 1, "intervalMs": 500, "scale": 0.1, "access": "RO" },
+    { "name": "有害气体", "registerType": "UInt16", "address": 4, "length": 1, "intervalMs": 500, "scale": 0.1, "access": "RO" },
+    { "name": "雨滴", "registerType": "UInt16", "address": 5, "length": 1, "intervalMs": 500, "scale": 0.1, "access": "RO" },
+    { "name": "光照控制", "registerType": "Holding", "address": 10, "length": 1, "intervalMs": 500, "scale": 1.0, "access": "RW" }
   ],
   "rules": [],
   "dataFilePath": "./history_data.db"
@@ -86,7 +87,7 @@ void ConfigLoader::generateDefaultConfigFile(const QString &path)
 
         file.write(defaultJson.toUtf8());
         file.close();
-        qInfo() << "【配置中心】6 传感器标准配置模板生成完毕！";
+        qInfo() << "【配置中心】7 节点标准配置模板（含控制权限）生成完毕！";
     }
 }
 
@@ -116,6 +117,7 @@ QVector<PollItem> ConfigLoader::parseItems(const QJsonArray& arr) const
         item.length = itemObj["length"].toInt(item.length);
         item.intervalMs = itemObj["intervalMs"].toInt(item.intervalMs);
         item.scale = itemObj["scale"].toDouble(item.scale);
+        item.access = itemObj.value("access").toString("RO");
 
         items.append(item);
     }

@@ -24,6 +24,7 @@ struct PollItem {
     int length{1};          //长度
     int intervalMs{1000};   //读取时间
     double scale{0.1};      //系数
+    QString access;         //读写权限
 };
 
 // 报警规则配置
@@ -40,6 +41,11 @@ struct Config {
     QVector<PollItem> items;
     QVector<RuleConfig> rules;
     QString dataFilePath;
+};
+
+struct WriteTask {
+    int address;      // 要写入的寄存器地址
+    uint16_t value;   // 要写入的真实数值（反算倍率后的整数）
 };
 
 // 配置加载器,加载解析文件中的配置

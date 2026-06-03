@@ -2,6 +2,8 @@
 #define APPMANAGER_H
 
 #include <QObject>
+#include <QHash>
+#include <QQueue>
 #include "modbustcpclient.h"
 #include "config.h"
 
@@ -16,7 +18,7 @@ public:
 public:
 
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged FINAL)
-    Q_PROPERTY(double umidity READ umidity WRITE setUmidity NOTIFY umidityChanged FINAL)
+    Q_PROPERTY(double humidity READ humidity WRITE setHumidity NOTIFY humidityChanged FINAL)
     Q_PROPERTY(double illumination READ illumination WRITE setIllumination NOTIFY illuminationChanged FINAL)
     Q_PROPERTY(double soilhumidity READ soilhumidity WRITE setSoilhumidity NOTIFY soilhumidityChanged FINAL)
     Q_PROPERTY(double gas READ gas WRITE setGas NOTIFY gasChanged FINAL)
@@ -25,7 +27,7 @@ public:
 
 public:
     double temperature() const { return m_temperature; }
-    double umidity() const { return m_humidity; }
+    double humidity() const { return m_humidity; }
     double illumination() const { return m_illumination; }
     double soilhumidity() const { return m_soilhumidity; }
     double gas() const { return m_gas; }
@@ -40,6 +42,8 @@ public:
     void setRaindrop(double value);
     void setProgressbar(int value);
 
+    void writeValueByName(const QString& name, double uiValue);     //根据名字找到起始地址并且添加到写入数据队列
+
 private:
     double m_temperature{0.0};  // 温度
     double m_humidity{0.0};      // 湿度
@@ -50,13 +54,16 @@ private:
     int m_progressbar{0};       // 进度条
 
 private:
-    ModbusTcpClient *m_modbus {nullptr};    //modbus上下文
-    QTimer *pollingTimer{nullptr};          //定时器
-    aquasys::Config m_config;               //配置数据
+    ModbusTcpClient *m_modbus {nullptr};        //modbus上下文
+    QTimer *pollingTimer{nullptr};              //定时器
+    aquasys::Config m_config;                   //配置数据
+    QHash<int,qint64> m_nextReadTimes;          //记录上一次读取的时间
+    QSet<int> m_busyAddresses;                  //记录正在等待响应的传感器地址,自动跳过还在等待响应的传感器,避免重复读取
+    QQueue<aquasys::WriteTask> m_writeQueue;    //下发光照控制队列
 
 signals:
     void temperatureChanged(double value);
-    void umidityChanged(double value);
+    void humidityChanged(double value);
     void illuminationChanged(double value);
     void soilhumidityChanged(double value);
     void gasChanged(double value);

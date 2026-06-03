@@ -21,7 +21,7 @@ bool ModbusTcpClient::connectDevice(const QString &ip, int port)
         return false;
     }
 
-    modbus_set_debug(mb, TRUE);
+    //modbus_set_debug(mb, TRUE);   //开启modbus调试
     modbus_set_slave(mb, 1);
 
     // 必须设置超时，否则默认值为 0 导致 select 立即返回，连接失败
@@ -76,18 +76,34 @@ void ModbusTcpClient::readRegisters(int startAddress, int count)
 {
     if(!mb) return;
     if(count <= 0 || count >= 125){
-        emit errorOccurred("读取数据数量不合法!");
+        emit readError(startAddress,"读取数据数量不合法!");
         return;
     }
 
     QVector<uint16_t> dest(count);
 
     int ret = modbus_read_registers(mb,startAddress,count,dest.data());   //读取保持寄存器
-    qDebug()<<startAddress<<count;
+    //qDebug()<<startAddress<<count;
     if(ret == -1){
         QString err = QString("数据读取失败: %1").arg(modbus_strerror(errno));
-        emit errorOccurred(err);
+        emit readError(startAddress,err);
     }else{
         emit dataReceived(startAddress,dest);
+    }
+}
+
+void ModbusTcpClient::writeRegisters(int startAddress, int value)
+{
+    if(!mb) return;
+    if(!startAddress > 0 && value > 0) return;
+
+    qDebug()<<"modbus发送数据接收到数据["<<value<<"]";
+
+    int ret = modbus_write_register(mb,startAddress,value);
+    if(ret == -1){
+        QString err = QString("数据写入失败: %1").arg(modbus_strerror(errno));
+        emit readError(startAddress,err);
+    }else{
+        emit writeSucceed(startAddress,value);
     }
 }
