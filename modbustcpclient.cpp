@@ -1,12 +1,12 @@
-#include "modbustcpclient.h"
 #include <QDebug>
 #include <QVector>
+#include "modbustcpclient.h"
 
 ModbusTcpClient::ModbusTcpClient(QObject *parent): QObject{parent}{
 
 }
 
-bool ModbusTcpClient::connectDevice(const QString &ip, int port)
+bool ModbusTcpClient::connectDevice(const QString &ip, int port,int unitid)
 {
     if (m_isConnected) {
         qWarning() << "设备已经处于连接状态！";
@@ -22,10 +22,11 @@ bool ModbusTcpClient::connectDevice(const QString &ip, int port)
     }
 
     //modbus_set_debug(mb, TRUE);   //开启modbus调试
-    modbus_set_slave(mb, 1);
+
+    modbus_set_slave(mb, unitid);
 
     // 必须设置超时，否则默认值为 0 导致 select 立即返回，连接失败
-    modbus_set_response_timeout(mb, 0, 500000);
+    modbus_set_response_timeout(mb, 0, 3000000);
 
     qInfo() << QString("正在尝试连接 Modbus 设备 [%1:%2]...").arg(ip).arg(port);
 
@@ -95,7 +96,7 @@ void ModbusTcpClient::readRegisters(int startAddress, int count)
 void ModbusTcpClient::writeRegisters(int startAddress, int value)
 {
     if(!mb) return;
-    if(!startAddress > 0 && value > 0) return;
+    if(startAddress < 0 || value < 0) return;
 
     qDebug()<<"modbus发送数据接收到数据["<<value<<"]";
 

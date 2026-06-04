@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QHash>
 #include <QQueue>
+#include <QThread>
 #include "modbustcpclient.h"
 #include "config.h"
 
@@ -13,6 +14,8 @@ class AppManager : public QObject
 
 public:
     explicit AppManager(QObject *parent = nullptr);
+    ~AppManager();
+
     void init();
     void initConfig(const QString& overrideIp,int overridePort);
 public:
@@ -60,6 +63,7 @@ private:
     QHash<int,qint64> m_nextReadTimes;          //记录上一次读取的时间
     QSet<int> m_busyAddresses;                  //记录正在等待响应的传感器地址,自动跳过还在等待响应的传感器,避免重复读取
     QQueue<aquasys::WriteTask> m_writeQueue;    //下发光照控制队列
+    QThread *m_thread{nullptr};                  //线程
 
 signals:
     void temperatureChanged(double value);
@@ -69,6 +73,13 @@ signals:
     void gasChanged(double value);
     void raindropChanged(double value);
     void progressbarChanged(int value);
+
+signals:
+
+    void threadConnectDevice(const QString &ip, int port,int unitid);   //连接modbus
+    void threadReadRegisters(int addr,int length);                      //读取数据
+    void threadWriteRegisters(int addr,int vlaude);                     //写入数据
+    void threadDisconnectDevice();                                      //断开连接
 };
 
 #endif // APPMANAGER_H

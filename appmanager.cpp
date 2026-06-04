@@ -10,15 +10,31 @@
 
 AppManager::AppManager(QObject *parent): QObject{parent}
 {
-    m_modbus = new ModbusTcpClient(this);
+    m_modbus = new ModbusTcpClient(nullptr);
     pollingTimer = new QTimer(this);
-    pollingTimer->setInterval(50); //待修改为时间轮询调度器
+    pollingTimer->setInterval(50);      //使用了时间轮询调度器
+    //把modbus数据收发类移动到子线程运行
+    m_thread = new QThread(this);       //创建线程
+    m_modbus->moveToThread(m_thread);   //把m_modbus移动到线程中
+    m_thread->start();                  //启动事件循环
 
     init();
 }
 
+AppManager::~AppManager()
+{
+    m_thread->quit();   // 通知子线程事件循环退出
+    m_thread->wait();   // 阻塞等待子线程彻底结束
+}
+
 void AppManager::init()
 {
+    connect(this,&AppManager::threadConnectDevice,m_modbus,&ModbusTcpClient::connectDevice); //发送连接modbus信号
+    connect(this,&AppManager::threadDisconnectDevice,m_modbus,&ModbusTcpClient::disconnectDevice); //断开连接
+    connect(this,&AppManager::threadReadRegisters,m_modbus,&ModbusTcpClient::readRegisters); //发送读数据信号
+    connect(this,&AppManager::threadWriteRegisters,m_modbus,&ModbusTcpClient::writeRegisters); //发送写数据信号
+
+
     //监听连接
     connect(m_modbus, &ModbusTcpClient::connected, this, [this](){
         qInfo() << "底层通讯已成功连上 Modbus 设备！";
@@ -74,8 +90,8 @@ void AppManager::init()
             aquasys::WriteTask task = m_writeQueue.dequeue();
             m_busyAddresses.insert(task.address);
 
-            m_modbus->writeRegisters(task.address,task.value);
-
+            //m_modbus->writeRegisters(task.address,task.value);    //写数据
+            emit threadWriteRegisters(task.address,task.value);
             return;
         }
 
@@ -89,7 +105,8 @@ void AppManager::init()
             qint64 nextReadTime = m_nextReadTimes.value(item.address,0); //在集合中寻找有没有这个起始地址,如果没有就是0,相当于立马读取一次
             if(now >= nextReadTime  && item.access == "RO"){    //如果读取时间>=当前时间就说明到点了,执行程序
                 m_busyAddresses.insert(item.address);   //加入集合,避免读取失败或者重复读取,类似于锁
-                m_modbus->readRegisters(item.address,item.length);  //读取
+                //m_modbus->readRegisters(item.address,item.length);  //读取
+                emit threadReadRegisters(item.address,item.length);
             }
         }
     });
@@ -205,7 +222,8 @@ void AppManager::initConfig(const QString& overrideIp, int overridePort)
     // 配置成功之后就然后进行连接
     if (m_modbus) {
         qInfo() << "中台管家下达指令：要求通讯兵连接" << m_config.endpoint.host << ":" << m_config.endpoint.port;
-        m_modbus->connectDevice(m_config.endpoint.host, m_config.endpoint.port);
+        //m_modbus->connectDevice(m_config.endpoint.host, m_config.endpoint.port,m_config.endpoint.unitId);
+        emit threadConnectDevice(m_config.endpoint.host, m_config.endpoint.port,m_config.endpoint.unitId);
     } else {
         qCritical() << "严重错误：通讯模块未实例化！";
     }
@@ -266,7 +284,7 @@ void AppManager::writeValueByName(const QString &name, double uiValue)
 {
     qDebug()<<"准备写入数据是:"<<uiValue;
 
-    for(auto item : m_config.items){
+    for(const auto& item : m_config.items){
         if(item.name == name){
             m_writeQueue.enqueue({item.address,static_cast<uint16_t>(uiValue)});
             return;
