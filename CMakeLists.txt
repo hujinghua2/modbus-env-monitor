@@ -4,9 +4,7 @@ project(Qt_Modbus_Project VERSION 0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick)
-find_package(Qt6 REQUIRED COMPONENTS Core)
-find_package(Qt6 REQUIRED COMPONENTS Core)
+find_package(Qt6 REQUIRED COMPONENTS Quick Core Sql)
 
 add_subdirectory(src/3rdparty/libmodbus)
 
@@ -28,6 +26,7 @@ qt_add_qml_module(appQt_Modbus_Project
         SOURCES config.h
         SOURCES configloader.cpp
         SOURCES modbusparser.h modbusparser.cpp
+        SOURCES databasemanager.h databasemanager.cpp
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
@@ -41,12 +40,7 @@ set_target_properties(appQt_Modbus_Project PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
 
-target_link_libraries(appQt_Modbus_Project
-    PRIVATE Qt6::Quick
-    PRIVATE modbus
-)
-target_link_libraries(appQt_Modbus_Project PRIVATE Qt6::Core)
-target_link_libraries(appQt_Modbus_Project PRIVATE Qt6::Core)
+target_link_libraries(appQt_Modbus_Project PRIVATE Qt6::Quick Qt6::Core Qt6::Sql modbus)
 
 include(GNUInstallDirs)
 install(TARGETS appQt_Modbus_Project

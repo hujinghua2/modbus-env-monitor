@@ -26,7 +26,7 @@ signals:
     void disconnected();    //断开连接
     void errorOccurred(const QString &errorMsg);    //全局报错
     void readError(int startAddress, const QString &errorMsg);  //读取数据报错
-    void writeSucceed(int startAddress, int vlaue);  //写数据成功
+    void writeSucceed(int startAddress, int value);  //写数据成功
     void dataReceived(int startAddress,const QVector<uint16_t> data);   //获取数据
 };
 

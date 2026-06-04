@@ -7,6 +7,7 @@
 #include <QThread>
 #include "modbustcpclient.h"
 #include "config.h"
+#include "databasemanager.h"
 
 class AppManager : public QObject
 {
@@ -17,6 +18,8 @@ public:
     ~AppManager();
 
     void init();
+    void binding_Signals();     //绑定信号
+    void dispose_Signals();     //处理信号
     void initConfig(const QString& overrideIp,int overridePort);
 public:
 
@@ -60,12 +63,15 @@ private:
     ModbusTcpClient *m_modbus {nullptr};        //modbus上下文
     QTimer *pollingTimer{nullptr};              //定时器
     aquasys::Config m_config;                   //配置数据
-    QHash<int,qint64> m_nextReadTimes;          //记录上一次读取的时间
+    QHash<int,qint64> m_nextReadTimes;          //记录下一次读取的时间
     QSet<int> m_busyAddresses;                  //记录正在等待响应的传感器地址,自动跳过还在等待响应的传感器,避免重复读取
     QQueue<aquasys::WriteTask> m_writeQueue;    //下发光照控制队列
-    QThread *m_thread{nullptr};                  //线程
+    QThread *m_thread_modbus{nullptr};          //modbus线程
+    DatabaseManager *m_sql{nullptr};            //sql
+    QThread *m_thread_sql{nullptr};             //sql线程
 
 signals:
+    //QML界面信号
     void temperatureChanged(double value);
     void humidityChanged(double value);
     void illuminationChanged(double value);
@@ -75,11 +81,16 @@ signals:
     void progressbarChanged(int value);
 
 signals:
-
+    //modbus信号
     void threadConnectDevice(const QString &ip, int port,int unitid);   //连接modbus
     void threadReadRegisters(int addr,int length);                      //读取数据
-    void threadWriteRegisters(int addr,int vlaude);                     //写入数据
+    void threadWriteRegisters(int addr,int value);                     //写入数据
     void threadDisconnectDevice();                                      //断开连接
+
+signals:
+    //Sql信号
+    void threadConnectSql(const QString &path);
+    void threadSendData(const QString& name, double value, qint64 timestamp);
 };
 
 #endif // APPMANAGER_H

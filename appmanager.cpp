@@ -14,27 +14,52 @@ AppManager::AppManager(QObject *parent): QObject{parent}
     pollingTimer = new QTimer(this);
     pollingTimer->setInterval(50);      //使用了时间轮询调度器
     //把modbus数据收发类移动到子线程运行
-    m_thread = new QThread(this);       //创建线程
-    m_modbus->moveToThread(m_thread);   //把m_modbus移动到线程中
-    m_thread->start();                  //启动事件循环
+    m_thread_modbus = new QThread(this);       //创建线程
+    m_modbus->moveToThread(m_thread_modbus);   //把m_modbus移动到线程中
+    m_thread_modbus->start();                  //启动事件循环
+
+    m_sql = new DatabaseManager(nullptr);   //实例化数据库
+    m_thread_sql = new QThread(this);
+    m_sql->moveToThread(m_thread_sql);
+    m_thread_sql->start();
+
 
     init();
 }
 
 AppManager::~AppManager()
 {
-    m_thread->quit();   // 通知子线程事件循环退出
-    m_thread->wait();   // 阻塞等待子线程彻底结束
+    m_thread_modbus->quit();   // 通知子线程事件循环退出
+    m_thread_modbus->wait();   // 阻塞等待子线程彻底结束
+
+    m_thread_sql->quit();   // 通知子线程事件循环退出
+    m_thread_sql->wait();   // 阻塞等待子线程彻底结束
+
+    delete m_modbus;
+    delete m_sql;
 }
 
 void AppManager::init()
 {
+    binding_Signals();  //先绑定信号
+    dispose_Signals();  //在处理信号
+}
+
+void AppManager::binding_Signals()
+{
+    //modbus部分
     connect(this,&AppManager::threadConnectDevice,m_modbus,&ModbusTcpClient::connectDevice); //发送连接modbus信号
     connect(this,&AppManager::threadDisconnectDevice,m_modbus,&ModbusTcpClient::disconnectDevice); //断开连接
     connect(this,&AppManager::threadReadRegisters,m_modbus,&ModbusTcpClient::readRegisters); //发送读数据信号
     connect(this,&AppManager::threadWriteRegisters,m_modbus,&ModbusTcpClient::writeRegisters); //发送写数据信号
 
+    //Sql部分
+    connect(this,&AppManager::threadConnectSql,m_sql,&DatabaseManager::initDb);
+    connect(this,&AppManager::threadSendData,m_sql,&DatabaseManager::appendSample);
+}
 
+void AppManager::dispose_Signals()
+{
     //监听连接
     connect(m_modbus, &ModbusTcpClient::connected, this, [this](){
         qInfo() << "底层通讯已成功连上 Modbus 设备！";
@@ -153,6 +178,9 @@ void AppManager::init()
 
             qDebug()<<"接收到数据:["<<startAddress<<"]"<<realValue;
 
+            //把数据发送到sql数据库中
+            emit threadSendData(item.name,realValue,now);
+
             // 根据Config的名称把对应的数据发给QML
             if (item.name.contains("温度")) {
                 setTemperature(realValue);
@@ -227,6 +255,10 @@ void AppManager::initConfig(const QString& overrideIp, int overridePort)
     } else {
         qCritical() << "严重错误：通讯模块未实例化！";
     }
+
+    //初始化sql数据库
+    QString dbPath = configDir + "/history.db";
+    emit threadConnectSql(dbPath);
 }
 
 void AppManager::setTemperature(double value)
@@ -282,11 +314,10 @@ void AppManager::setProgressbar(int value)
 
 void AppManager::writeValueByName(const QString &name, double uiValue)
 {
-    qDebug()<<"准备写入数据是:"<<uiValue;
-
     for(const auto& item : m_config.items){
         if(item.name == name){
             m_writeQueue.enqueue({item.address,static_cast<uint16_t>(uiValue)});
+            emit threadSendData(item.name,uiValue,QDateTime::currentMSecsSinceEpoch());
             return;
         }
     }
