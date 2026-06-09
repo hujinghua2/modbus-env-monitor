@@ -1,5 +1,6 @@
 #include <QDebug>
 #include <QVector>
+#include <errno.h>
 #include "modbustcpclient.h"
 
 ModbusTcpClient::ModbusTcpClient(QObject *parent): QObject{parent}{
@@ -17,7 +18,7 @@ bool ModbusTcpClient::connectDevice(const QString &ip, int port,int unitid)
     if(mb == nullptr){
         QString err = "无法创建 libmodbus 句柄，内存不足！";
         qCritical() << err;
-        emit errorOccurred(err);
+        emit disconnected_error(err);
         return false;
     }
 
@@ -37,7 +38,7 @@ bool ModbusTcpClient::connectDevice(const QString &ip, int port,int unitid)
 
         modbus_free(mb); // 释放内存，防止内存泄漏
         mb = nullptr;
-        emit errorOccurred(err); // 失败
+        emit disconnected_error(err); // 失败
         return false;
     }
 
@@ -69,7 +70,7 @@ void ModbusTcpClient::disconnectDevice()
         qInfo() << "Modbus 设备已主动断开连接。";
 
         // 发射信号，通知 AppManager 和 QML 界面“设备已断开”
-        emit disconnected();
+        emit disconnected_error("Modbus 设备已主动断开连接。");
     }
 }
 
@@ -87,10 +88,31 @@ void ModbusTcpClient::readRegisters(int startAddress, int count)
     //qDebug()<<startAddress<<count;
     if(ret == -1){
         QString err = QString("数据读取失败: %1").arg(modbus_strerror(errno));
-        emit readError(startAddress,err);
-    }else{
-        emit dataReceived(startAddress,dest);
+
+        if (isFatalNetworkError()) {
+            // 连接死了，清理现场，通知上层启动重连
+            modbus_close(mb);
+            modbus_free(mb);
+            mb = nullptr;
+            m_isConnected = false;
+            emit disconnected_error(err);
+        } else {
+            // 超时等暂时性问题，维持原逻辑
+            m_consecutiveFailures++;
+            if(m_consecutiveFailures >= MAX_FAILURES){
+                modbus_close(mb);
+                modbus_free(mb);
+                mb = nullptr;
+                m_isConnected = false;
+                m_consecutiveFailures = 0;
+                emit disconnected_error(QString("连续 %1 次读取失败，判定连接已断").arg(MAX_FAILURES));
+            }
+            emit readError(startAddress, err);
+        }
+        return;
     }
+    m_consecutiveFailures = 0;
+    emit dataReceived(startAddress, dest);
 }
 
 void ModbusTcpClient::writeRegisters(int startAddress, int value)
@@ -103,8 +125,36 @@ void ModbusTcpClient::writeRegisters(int startAddress, int value)
     int ret = modbus_write_register(mb,startAddress,value);
     if(ret == -1){
         QString err = QString("数据写入失败: %1").arg(modbus_strerror(errno));
-        emit readError(startAddress,err);
-    }else{
-        emit writeSucceed(startAddress,value);
+        if (isFatalNetworkError()) {
+            modbus_close(mb);
+            modbus_free(mb);
+            mb = nullptr;
+            m_isConnected = false;
+            m_consecutiveFailures = 0;
+            emit disconnected_error(err);
+        } else {
+            m_consecutiveFailures++;
+            if(m_consecutiveFailures >= MAX_FAILURES){
+                modbus_close(mb);
+                modbus_free(mb);
+                mb = nullptr;
+                m_isConnected = false;
+                m_consecutiveFailures = 0;
+                emit disconnected_error(QString("连续 %1 次写入失败，判定连接已断").arg(MAX_FAILURES));
+            }
+            emit readError(startAddress, err);
+        }
+        return;
     }
+    m_consecutiveFailures = 0;
+    emit writeSucceed(startAddress, value);
+}
+
+bool ModbusTcpClient::isFatalNetworkError() const
+{
+    return errno == ECONNRESET
+           || errno == ECONNABORTED
+           || errno == ENOTCONN
+           || errno == EPIPE
+           || errno == EBADF;
 }

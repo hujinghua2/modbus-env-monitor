@@ -1,16 +1,18 @@
-#include <QGuiApplication>
+//#include <QGuiApplication>
+#include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QDebug>
 #include <QCommandLineParser>
 #include <QCommandLineOption>
+#include <QtCharts/QChartView>
 #include "appmanager.h"
 #include "logger.h"
-#include "config.h"
 
 int main(int argc, char *argv[])
 {
-    QGuiApplication app(argc, argv);
+    //QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
 
     // 1. 软件上户口：这决定了你的配置模板会自动生成在系统的哪个文件夹下
     app.setOrganizationName("AquaSys");

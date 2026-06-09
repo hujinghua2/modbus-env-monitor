@@ -9,6 +9,12 @@
 #include "config.h"
 #include "databasemanager.h"
 
+#define NEXT_PICTURE_TIME 3000
+
+//看门狗部分
+static constexpr int WATCHDOG_INTERVAL = 10000;  // 每 10 秒检查
+static constexpr int WATCHDOG_TIMEOUT  = 30000;  // 30 秒无数据判死
+
 class AppManager : public QObject
 {
     Q_OBJECT
@@ -30,6 +36,8 @@ public:
     Q_PROPERTY(double gas READ gas WRITE setGas NOTIFY gasChanged FINAL)
     Q_PROPERTY(double raindrop READ raindrop WRITE setRaindrop NOTIFY raindropChanged FINAL)
     Q_PROPERTY(int progressbar READ progressbar WRITE setProgressbar NOTIFY progressbarChanged FINAL)
+
+
 
 public:
     double temperature() const { return m_temperature; }
@@ -69,6 +77,13 @@ private:
     QThread *m_thread_modbus{nullptr};          //modbus线程
     DatabaseManager *m_sql{nullptr};            //sql
     QThread *m_thread_sql{nullptr};             //sql线程
+    QHash<QString, qint64> m_nextChartPushTime; //每个传感器下次推图的时间
+    QTimer *reconnectTimer{nullptr};             //重连定时器
+    int m_reconnectInterval{2000};              //重连间隔
+
+    //看门狗
+    QTimer *watchdogTimer{nullptr};
+    qint64 m_lastSuccessTime{0};
 
 signals:
     //QML界面信号
@@ -79,6 +94,8 @@ signals:
     void gasChanged(double value);
     void raindropChanged(double value);
     void progressbarChanged(int value);
+
+    void chartPointReady(const QString& name, double value, qint64 timestamp);  //折线图数据推送信号
 
 signals:
     //modbus信号

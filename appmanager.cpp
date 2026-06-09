@@ -13,6 +13,9 @@ AppManager::AppManager(QObject *parent): QObject{parent}
     m_modbus = new ModbusTcpClient(nullptr);
     pollingTimer = new QTimer(this);
     pollingTimer->setInterval(50);      //使用了时间轮询调度器
+
+    reconnectTimer = new QTimer(this);
+
     //把modbus数据收发类移动到子线程运行
     m_thread_modbus = new QThread(this);       //创建线程
     m_modbus->moveToThread(m_thread_modbus);   //把m_modbus移动到线程中
@@ -23,6 +26,9 @@ AppManager::AppManager(QObject *parent): QObject{parent}
     m_sql->moveToThread(m_thread_sql);
     m_thread_sql->start();
 
+    //看门狗部分
+    watchdogTimer = new QTimer(this);
+    watchdogTimer->setInterval(WATCHDOG_INTERVAL);
 
     init();
 }
@@ -63,24 +69,45 @@ void AppManager::dispose_Signals()
     //监听连接
     connect(m_modbus, &ModbusTcpClient::connected, this, [this](){
         qInfo() << "底层通讯已成功连上 Modbus 设备！";
+        reconnectTimer->stop();
+        m_reconnectInterval = 2000;
+
         pollingTimer->start();
+
+        watchdogTimer->start();
+        m_lastSuccessTime = QDateTime::currentMSecsSinceEpoch();
     });
 
     // 监听断开连接
-    connect(m_modbus, &ModbusTcpClient::disconnected, this, [this](){
-        qWarning() << "注意，底层 Modbus 设备已断开！";
-        pollingTimer->stop();
-    });
+    connect(m_modbus, &ModbusTcpClient::disconnected_error, this, [this](const QString &err){
+        qWarning() << "注意，底层 Modbus 设备已断开！" <<err;
 
-    // 监听底层抛出的任何报错（比如网络不通、句柄创建失败）
-    connect(m_modbus, &ModbusTcpClient::errorOccurred, this, [this](const QString &err){
-        qCritical() << "通讯兵遭遇错误 ->" << err;
+        pollingTimer->stop();
 
         //后续出错,做特殊处理
         //清空集合中的传感器起始地址,方便网络重新连接后继续使用,如果不清空,网络重连之后可能会出问题
         m_busyAddresses.clear();
+        reconnectTimer->start(m_reconnectInterval);
 
+        watchdogTimer->stop();
     });
+
+    connect(reconnectTimer,&QTimer::timeout,this,[this](){
+         qWarning() << "正在尝试重连...";
+         emit threadConnectDevice(m_config.endpoint.host, m_config.endpoint.port,m_config.endpoint.unitId);
+         m_reconnectInterval = qMin(m_reconnectInterval*2, 30000);
+         reconnectTimer->setInterval(m_reconnectInterval);
+    });
+
+    // // 监听底层抛出的任何报错（比如网络不通、句柄创建失败）
+    // connect(m_modbus, &ModbusTcpClient::errorOccurred, this, [this](const QString &err){
+    //     qCritical() << "通讯兵遭遇错误 ->" << err;
+
+    //     //后续出错,做特殊处理
+    //     //清空集合中的传感器起始地址,方便网络重新连接后继续使用,如果不清空,网络重连之后可能会出问题
+    //     m_busyAddresses.clear();
+
+    // });
 
     // 读取数据时的任何报错
     connect(m_modbus, &ModbusTcpClient::readError, this, [this](int startAddress, const QString &errorMsg){
@@ -103,7 +130,20 @@ void AppManager::dispose_Signals()
 
         qInfo()<<"数据写入成功["<<startAddress<<"]"<<value;
         m_busyAddresses.remove(startAddress);
+        m_lastSuccessTime = QDateTime::currentMSecsSinceEpoch();
+    });
 
+    // 每次成功收到数据，刷新时间戳
+    connect(m_modbus, &ModbusTcpClient::dataReceived, this, [this](){
+        m_lastSuccessTime = QDateTime::currentMSecsSinceEpoch();
+    });
+
+    connect(watchdogTimer, &QTimer::timeout, this, [this](){
+        qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - m_lastSuccessTime;
+        if (elapsed > WATCHDOG_TIMEOUT) {
+            qWarning() << "看门狗：已" << elapsed/1000 << "秒无数据，强制重连";
+            emit threadDisconnectDevice();  // 踢断 → disconnected_error → 重连链路启动
+        }
     });
 
     //读取modbus数据 为时间轮询调度器,允许每一个传感器有自己的心跳读取时间
@@ -177,6 +217,15 @@ void AppManager::dispose_Signals()
             }
 
             qDebug()<<"接收到数据:["<<startAddress<<"]"<<realValue;
+
+            //折线图推送部分
+            qint64 nextPush = m_nextChartPushTime.value(item.name,0);
+
+            if(now >= nextPush){
+                emit chartPointReady(item.name,realValue,nextPush);
+                m_nextChartPushTime[item.name] = now + NEXT_PICTURE_TIME;
+            }
+
 
             //把数据发送到sql数据库中
             emit threadSendData(item.name,realValue,now);
