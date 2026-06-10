@@ -34,13 +34,12 @@ Rectangle {
                 anchors.margins: 20
                 spacing: 20
 
-                // 1. 顶部植物图片 (占位)
-                Rectangle {
+                // 1. 顶部植物图片
+                Image {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 300 // 给图片留出固定高度
-                    color: "#22303f"
-                    radius: 8
-                    Label { text: "这里放植物图片"; color: "#555"; anchors.centerIn: parent }
+                    Layout.preferredHeight: 300
+                    source: "../src/background.png"
+                    fillMode: Image.PreserveAspectFit
                 }
 
                 // 2. 中间的九宫格

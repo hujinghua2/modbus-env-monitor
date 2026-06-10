@@ -85,6 +85,8 @@ void AppManager::dispose_Signals()
         qInfo() << "底层通讯已成功连上 Modbus 设备！";
         reconnectTimer->stop();
         m_reconnectInterval = 2000;
+        m_isConnected = true;
+        emit isConnectedChanged();
 
         pollingTimer->start();
 
@@ -95,6 +97,9 @@ void AppManager::dispose_Signals()
     // 监听断开连接
     connect(m_modbus, &ModbusTcpClient::disconnected_error, this, [this](const QString &err){
         qWarning() << "注意，底层 Modbus 设备已断开！" <<err;
+
+        m_isConnected = false;
+        emit isConnectedChanged();
 
         pollingTimer->stop();
 
@@ -335,6 +340,24 @@ void AppManager::initConfig(const QString& overrideIp, int overridePort)
     //初始化sql数据库
     QString dbPath = configDir + "/history.db";
     emit threadConnectSql(dbPath);
+
+    m_configWatcher = new QFileSystemWatcher(this);
+    m_configWatcher->addPath(finalPath);
+
+    connect(m_configWatcher, &QFileSystemWatcher::fileChanged, this, [this](const QString &path){
+        qInfo() << "检测到配置文件变化，正在热重载...";
+        aquasys::ConfigLoader loader;
+        m_config = loader.loadFromFile(path);
+        qInfo() << "配置已重新加载！";
+        emit threadDisconnectDevice();   // 断开连接
+        m_configWatcher->addPath(path);  // 编辑器删旧建新导致 inode 变，重新监听
+    });
+
+    //把配置文件读取到的IP和端口推送到QML界面中
+    m_ipAddress = m_config.endpoint.host;
+    m_port = m_config.endpoint.port;
+    emit ipAddressChanged();
+    emit portChanged();
 }
 
 void AppManager::setTemperature(double value)
@@ -397,4 +420,20 @@ void AppManager::writeValueByName(const QString &name, double uiValue)
             return;
         }
     }
+}
+
+void AppManager::reconnectWithParams(const QString &ip, int port)
+{
+    //修改配置中的ip和地址
+    m_config.endpoint.host = ip;
+    m_config.endpoint.port = port;
+
+    //推送QML显示的数据
+    m_ipAddress = ip;
+    m_port = port;
+    emit ipAddressChanged();
+    emit portChanged();
+
+    qInfo() << "用户触发热重载:" << ip << ":" << port;
+    emit threadDisconnectDevice();  // 断开连接,触发自动连接
 }

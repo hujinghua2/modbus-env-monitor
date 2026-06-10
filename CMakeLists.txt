@@ -33,6 +33,7 @@ qt_add_qml_module(appQt_Modbus_Project
     IMPORTS
         QtCharts
         SOURCES sensorhandler.h sensorhandler.cpp
+        RESOURCES src/background.png
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

@@ -6,6 +6,7 @@
 #include <QQueue>
 #include <QThread>
 #include <QVector>
+#include <QFileSystemWatcher>
 #include "modbustcpclient.h"
 #include "config.h"
 #include "databasemanager.h"
@@ -30,7 +31,7 @@ public:
     void dispose_Signals();     //处理信号
     void initConfig(const QString& overrideIp,int overridePort);
 public:
-
+    //界面数据
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY temperatureChanged FINAL)
     Q_PROPERTY(double humidity READ humidity WRITE setHumidity NOTIFY humidityChanged FINAL)
     Q_PROPERTY(double illumination READ illumination WRITE setIllumination NOTIFY illuminationChanged FINAL)
@@ -39,7 +40,9 @@ public:
     Q_PROPERTY(double raindrop READ raindrop WRITE setRaindrop NOTIFY raindropChanged FINAL)
     Q_PROPERTY(int progressbar READ progressbar WRITE setProgressbar NOTIFY progressbarChanged FINAL)
 
-
+    //界面热重载
+    Q_PROPERTY(QString ipAddress READ ipAddress NOTIFY ipAddressChanged FINAL)
+    Q_PROPERTY(int port READ port NOTIFY portChanged FINAL)
 
 public:
     double temperature() const { return m_temperature; }
@@ -59,6 +62,15 @@ public:
     void setProgressbar(int value);
 
     void writeValueByName(const QString& name, double uiValue);     //根据名字找到起始地址并且添加到写入数据队列
+
+    //界面热重载
+    Q_INVOKABLE void reconnectWithParams(const QString &ip, int port);  // QML 调用的入口
+    QString ipAddress() const { return m_ipAddress; }
+    int port() const { return m_port; }
+    bool isConnected() const { return m_isConnected; }
+
+    // 连接状态（界面热重载需要）
+    Q_PROPERTY(bool isConnected READ isConnected NOTIFY isConnectedChanged FINAL)
 
 private:
     double m_temperature{0.0};  // 温度
@@ -90,6 +102,13 @@ private:
     //多态
     QVector<sensorhandler*> m_handlers;
 
+    //热重载
+    QFileSystemWatcher *m_configWatcher{nullptr};
+
+    QString m_ipAddress;
+    int m_port{502};
+    bool m_isConnected{false};
+
 signals:
     //QML界面信号
     void temperatureChanged(double value);
@@ -102,6 +121,10 @@ signals:
 
     void chartPointReady(const QString& name, double value, qint64 timestamp);  //折线图数据推送信号
 
+    //界面热重载
+    void ipAddressChanged();
+    void portChanged();
+    void isConnectedChanged();
 signals:
     //modbus信号
     void threadConnectDevice(const QString &ip, int port,int unitid);   //连接modbus
