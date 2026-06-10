@@ -7,7 +7,7 @@ ApplicationWindow {
     visible: true
     width: 1280
     height: 720
-    title: "简易监控系统"
+    title: "监控系统"
 
     // 当前选中页索引
     property int currentPage: 0
