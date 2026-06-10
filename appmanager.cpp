@@ -35,6 +35,9 @@ AppManager::AppManager(QObject *parent): QObject{parent}
 
 AppManager::~AppManager()
 {
+    qDeleteAll(m_handlers);
+    m_handlers.clear();
+
     m_thread_modbus->quit();   // 通知子线程事件循环退出
     m_thread_modbus->wait();   // 阻塞等待子线程彻底结束
 
@@ -49,7 +52,18 @@ void AppManager::init()
 {
     binding_Signals();  //先绑定信号
     dispose_Signals();  //在处理信号
+
+    // 注册 Handler 表（注意顺序："土壤湿度"必须在"湿度"前面！）
+    m_handlers = {
+        new SoilHumidityHandler(),
+        new TemperatureHandler(),
+        new HumidityHandler(),
+        new IlluminationHandler(),
+        new GasHandler(),
+        new RaindropHandler(),
+    };
 }
+
 
 void AppManager::binding_Signals()
 {
@@ -93,10 +107,10 @@ void AppManager::dispose_Signals()
     });
 
     connect(reconnectTimer,&QTimer::timeout,this,[this](){
-         qWarning() << "正在尝试重连...";
-         emit threadConnectDevice(m_config.endpoint.host, m_config.endpoint.port,m_config.endpoint.unitId);
-         m_reconnectInterval = qMin(m_reconnectInterval*2, 30000);
-         reconnectTimer->setInterval(m_reconnectInterval);
+        qWarning() << "正在尝试重连...";
+        emit threadConnectDevice(m_config.endpoint.host, m_config.endpoint.port,m_config.endpoint.unitId);
+        m_reconnectInterval = qMin(m_reconnectInterval*2, 30000);
+        reconnectTimer->setInterval(m_reconnectInterval);
     });
 
     // // 监听底层抛出的任何报错（比如网络不通、句柄创建失败）
@@ -230,28 +244,41 @@ void AppManager::dispose_Signals()
             //把数据发送到sql数据库中
             emit threadSendData(item.name,realValue,now);
 
-            // 根据Config的名称把对应的数据发给QML
-            if (item.name.contains("温度")) {
-                setTemperature(realValue);
+            bool handled = false;
+            for(auto* handler : m_handlers){
+                if(item.name.contains(handler->keyword())){
+                    handler->update(this,realValue);
+                    handled = true;
+                    break;
+                }
             }
-            else if (item.name.contains("土壤湿度")) {
-                setSoilhumidity(realValue); // 必须先判断“土壤湿度”，否则会被下面的“湿度”拦截
-            }
-            else if (item.name.contains("湿度")) {
-                setHumidity(realValue);
-            }
-            else if (item.name.contains("光照")) {
-                setIllumination(realValue);
-            }
-            else if (item.name.contains("有害气体")) {
-                setGas(realValue);
-            }
-            else if (item.name.contains("雨滴")) {
-                setRaindrop(realValue);
-            }
-            else {
+
+            if(!handled){
                 qWarning() << "未找到对应的传感器名称处理逻辑:" << item.name;
             }
+
+            // // 根据Config的名称把对应的数据发给QML
+            // if (item.name.contains("温度")) {
+            //     setTemperature(realValue);
+            // }
+            // else if (item.name.contains("土壤湿度")) {
+            //     setSoilhumidity(realValue); // 必须先判断“土壤湿度”，否则会被下面的“湿度”拦截
+            // }
+            // else if (item.name.contains("湿度")) {
+            //     setHumidity(realValue);
+            // }
+            // else if (item.name.contains("光照")) {
+            //     setIllumination(realValue);
+            // }
+            // else if (item.name.contains("有害气体")) {
+            //     setGas(realValue);
+            // }
+            // else if (item.name.contains("雨滴")) {
+            //     setRaindrop(realValue);
+            // }
+            // else {
+            //     qWarning() << "未找到对应的传感器名称处理逻辑:" << item.name;
+            // }
         }
     });
 }

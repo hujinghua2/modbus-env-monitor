@@ -32,6 +32,7 @@ qt_add_qml_module(appQt_Modbus_Project
         databasemanager.h databasemanager.cpp
     IMPORTS
         QtCharts
+        SOURCES sensorhandler.h sensorhandler.cpp
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

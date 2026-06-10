@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
 import QtQuick.Layouts 1.15
+import QtCharts
 
 Rectangle {
     color: "#111827" // 整体背景
@@ -92,28 +93,21 @@ Rectangle {
                         from: 0
                         to: 100
 
-                        // 1. 定义一个标志位，记录是否已经完成过初始同步
                         property bool hasInitialized: false
 
-                        // 2. 监听后台真实光照数据的变化
                         Connections {
                             target: backend
                             function onIlluminationChanged() {
-                                // 只有在还没初始化过的时候，才把底层的数据赋给滑块
                                 if (!lightSlider.hasInitialized) {
                                     lightSlider.value = backend.illumination
-                                    lightSlider.hasInitialized = true // 标记为已初始化，以后再也不管了！
-                                    //console.log("✅ 滑块初次加载，已对齐当前光照强度: ", backend.illumination)
+                                    lightSlider.hasInitialized = true
                                 }
                             }
                         }
 
-                        // 3. 🚨 绝对防抖下发机制（坚决抵制 onMoved！）
                         onPressedChanged: {
                             if (!pressed) {
-                                // 用户松开鼠标的那一瞬间，才会发送唯一的一条指令！
                                 backend.progressbar = Math.round(value)
-                                //console.log("📝 触发光强控制下发:", Math.round(value))
                             }
                         }
                     }
@@ -121,19 +115,183 @@ Rectangle {
             }
         }
 
-        // ================= 右半边面板 (留给折线图) =================
+        // ================= 右半边面板（折线图） =================
         Rectangle {
             Layout.fillHeight: true
-            Layout.fillWidth: true // 占据剩下 45% 的宽度
-            color: "#1a2232"
+            Layout.fillWidth: true
+            color: "#111827"
             radius: 10
 
-            Label {
-                text: "📈 这里是预留给折线图的位置\n（等 C++ 数据通了再画）"
-                color: "#555"
-                font.pixelSize: 18
-                horizontalAlignment: Text.AlignHCenter
-                anchors.centerIn: parent
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 10
+
+                // ---------- 图表 1：环境监控（温度 / 湿度 / 光照） ----------
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: parent.height * 0.5
+                    color: "#1a2232"
+                    radius: 8
+                    border.color: "#32405a"
+                    border.width: 1
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 2
+
+                        // 标题 + 图例
+                        Row {
+                            spacing: 12
+                            width: parent.width
+                            Text {
+                                text: "📊 环境监控"
+                                color: "#d6e2f0"
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Row { spacing: 3; Rectangle { width: 8; height: 8; radius: 4; color: "#f87171"; anchors.verticalCenter: parent.verticalCenter } Text { text: "温度"; color: "#cdd9eb"; font.pixelSize: 10 } }
+                            Row { spacing: 3; Rectangle { width: 8; height: 8; radius: 4; color: "#60a5fa"; anchors.verticalCenter: parent.verticalCenter } Text { text: "湿度"; color: "#cdd9eb"; font.pixelSize: 10 } }
+                            Row { spacing: 3; Rectangle { width: 8; height: 8; radius: 4; color: "#facc15"; anchors.verticalCenter: parent.verticalCenter } Text { text: "光强÷10"; color: "#cdd9eb"; font.pixelSize: 10 } }
+                        }
+
+                        ChartView {
+                            id: chartEnv
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            height: parent.height - 26
+                            antialiasing: true
+                            backgroundColor: "transparent"
+                            legend.visible: false
+                            plotAreaColor: "#12202b"
+
+                            DateTimeAxis {
+                                id: xEnv
+                                format: "hh:mm:ss"
+                                labelsColor: "#a9bbcf"
+                                gridVisible: false
+                                lineVisible: false
+                                labelsFont.pixelSize: 9
+                            }
+                            ValueAxis {
+                                id: yEnv
+                                min: 0
+                                max: 100
+                                labelsColor: "#a9bbcf"
+                                gridLineColor: "#2b3b4a"
+                                labelsFont.pixelSize: 9
+                            }
+
+                            LineSeries { id: tempLine;  axisX: xEnv; axisY: yEnv; color: "#f87171"; width: 2; pointsVisible: true }
+                            LineSeries { id: humLine;   axisX: xEnv; axisY: yEnv; color: "#60a5fa"; width: 2; pointsVisible: true }
+                            LineSeries { id: lightLine; axisX: xEnv; axisY: yEnv; color: "#facc15"; width: 2; pointsVisible: true }
+                        }
+                    }
+                }
+
+                // ---------- 图表 2：土壤/气体监控（土壤湿度 / 有害气体 / 雨滴） ----------
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: parent.height * 0.5
+                    color: "#1a2232"
+                    radius: 8
+                    border.color: "#32405a"
+                    border.width: 1
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 2
+
+                        // 标题 + 图例
+                        Row {
+                            spacing: 12
+                            width: parent.width
+                            Text {
+                                text: "📊 土壤 / 气体监控"
+                                color: "#d6e2f0"
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Row { spacing: 3; Rectangle { width: 8; height: 8; radius: 4; color: "#34d399"; anchors.verticalCenter: parent.verticalCenter } Text { text: "土壤湿度"; color: "#cdd9eb"; font.pixelSize: 10 } }
+                            Row { spacing: 3; Rectangle { width: 8; height: 8; radius: 4; color: "#fb7185"; anchors.verticalCenter: parent.verticalCenter } Text { text: "有害气体"; color: "#cdd9eb"; font.pixelSize: 10 } }
+                            Row { spacing: 3; Rectangle { width: 8; height: 8; radius: 4; color: "#93c5fd"; anchors.verticalCenter: parent.verticalCenter } Text { text: "雨滴";   color: "#cdd9eb"; font.pixelSize: 10 } }
+                        }
+
+                        ChartView {
+                            id: chartSoil
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            height: parent.height - 26
+                            antialiasing: true
+                            backgroundColor: "transparent"
+                            legend.visible: false
+                            plotAreaColor: "#12202b"
+
+                            DateTimeAxis {
+                                id: xSoil
+                                format: "hh:mm:ss"
+                                labelsColor: "#a9bbcf"
+                                gridVisible: false
+                                lineVisible: false
+                                labelsFont.pixelSize: 9
+                            }
+                            ValueAxis {
+                                id: ySoil
+                                min: 0
+                                max: 100
+                                labelsColor: "#a9bbcf"
+                                gridLineColor: "#2b3b4a"
+                                labelsFont.pixelSize: 9
+                            }
+
+                            LineSeries { id: soilLine;  axisX: xSoil; axisY: ySoil; color: "#34d399"; width: 2; pointsVisible: true }
+                            LineSeries { id: gasLine;   axisX: xSoil; axisY: ySoil; color: "#fb7185"; width: 2; pointsVisible: true }
+                            LineSeries { id: rainLine;  axisX: xSoil; axisY: ySoil; color: "#93c5fd"; width: 2; pointsVisible: true }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 接收 C++ 推送的图表数据点，分发到六条折线
+        Connections {
+            target: backend
+            function onChartPointReady(name, value, timestamp) {
+                console.log("chartPointReady:", name, value, new Date(timestamp))
+                var isEnv = (name === "温度" || name === "湿度" || name === "光照")
+                var isSoil = (name === "土壤湿度" || name === "有害气体" || name === "雨滴")
+
+                if (name === "温度") {
+                    tempLine.append(timestamp, value)
+                    if (tempLine.count > 50) tempLine.remove(0)
+                } else if (name === "湿度") {
+                    humLine.append(timestamp, value)
+                    if (humLine.count > 50) humLine.remove(0)
+                } else if (name === "光照") {
+                    lightLine.append(timestamp, value / 10)
+                    if (lightLine.count > 50) lightLine.remove(0)
+                } else if (name === "土壤湿度") {
+                    soilLine.append(timestamp, value)
+                    if (soilLine.count > 50) soilLine.remove(0)
+                } else if (name === "有害气体") {
+                    gasLine.append(timestamp, value)
+                    if (gasLine.count > 50) gasLine.remove(0)
+                } else if (name === "雨滴") {
+                    rainLine.append(timestamp, value)
+                    if (rainLine.count > 50) rainLine.remove(0)
+                }
+
+                // 动态调整 X 轴范围：以最新时间戳为右边界，向左推 3 分钟窗口
+                if (isEnv) {
+                    xEnv.max = new Date(timestamp)
+                    xEnv.min = new Date(timestamp - 180000)
+                }
+                if (isSoil) {
+                    xSoil.max = new Date(timestamp)
+                    xSoil.min = new Date(timestamp - 180000)
+                }
             }
         }
     }

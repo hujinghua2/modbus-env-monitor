@@ -5,9 +5,11 @@
 #include <QHash>
 #include <QQueue>
 #include <QThread>
+#include <QVector>
 #include "modbustcpclient.h"
 #include "config.h"
 #include "databasemanager.h"
+#include "sensorhandler.h"
 
 #define NEXT_PICTURE_TIME 3000
 
@@ -84,6 +86,9 @@ private:
     //看门狗
     QTimer *watchdogTimer{nullptr};
     qint64 m_lastSuccessTime{0};
+
+    //多态
+    QVector<sensorhandler*> m_handlers;
 
 signals:
     //QML界面信号
