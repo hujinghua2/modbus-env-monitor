@@ -16,3 +16,12 @@ CMakeLists.txt.user
 # Windows 系统文件
 Thumbs.db
 desktop.ini
+
+# AI 助手 / IDE 本地配置（不随项目开源）
+.claude/
+AGENTS.md
+.vs/
+
+# 个人笔记与简历（不随项目开源）
+docs/简历项目描述.md
+docs/技术细节文档.md

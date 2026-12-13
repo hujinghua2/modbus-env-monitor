@@ -1,0 +1,13 @@
+libmodbus 3.1.12
+================
+
+本目录包含 libmodbus 库的源码（版本 3.1.12），随本项目一并分发。
+
+- 版权：Copyright © Stéphane Raimbault <stephane.raimbault@gmail.com>
+- 许可证：GNU Lesser General Public License v2.1 或更高版本（LGPL-2.1-or-later）
+- 项目主页：https://libmodbus.org/
+- 上游仓库：https://github.com/stephane/libmodbus
+
+完整许可证文本见同目录的 COPYING.LESSER 文件。
+
+libmodbus 为 LGPL 授权的第三方库，其版权与许可证独立于本项目的 MIT 许可证。
